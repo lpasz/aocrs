@@ -1,108 +1,112 @@
-use std::fs;
-use std::io;
-use std::io::BufRead;
+fn parse(input: &str) -> Vec<(u64, u64)> {
+    input
+        .split(&[',', '-'])
+        .map(|i| i.trim())
+        .map(|i| i.parse::<u64>().unwrap())
+        .collect::<Vec<u64>>()
+        .chunks_exact(2)
+        .map(|c| (c[0], c[1]))
+        .collect()
+}
 
-pub fn part1(file_path: &str) -> io::Result<i32> {
-    let file = fs::File::open(file_path)?;
-    let reader = io::BufReader::new(file);
+fn is_repeated_blocks(n: u64) -> bool {
+    let digits = digits(n);
 
-    let mut safe = 0;
-
-    for line in reader.lines() {
-        let line = line?;
-        let nums: Vec<i32> = line
-            .split_whitespace()
-            .map(|s| s.parse().unwrap())
-            .collect();
-
-        let mut inc: Option<bool> = None;
-        let mut valid = true;
-
-        for pairs in nums.windows(2) {
-            let p1 = pairs[0];
-            let p2 = pairs[1];
-            let is_inc = p1 < p2;
-
-            if inc == None {
-                inc = Some(is_inc);
-            }
-
-            let diff = i32::abs(p1 - p2);
-
-            valid = valid && diff >= 1 && diff <= 3 && inc == Some(is_inc)
+    for j in 2..=digits {
+        if is_repeated_blocks_of_size(n, j) {
+            return true;
         }
+    }
+    return false;
+}
 
-        if valid {
-            safe += 1;
+fn is_repeated_blocks_of_size(n: u64, size: u32) -> bool {
+    if (0..10).contains(&n) {
+        return false;
+    }
+
+    let digits = digits(n);
+
+    if digits % size != 0 {
+        return false;
+    }
+
+    let half: u32 = digits / size;
+
+    let pow: u64 = u64::pow(10, half.try_into().unwrap());
+
+    let right = n % pow;
+    let mut left = n / pow;
+
+    for _ in 2..size {
+        let nn = left % pow;
+        if nn != right {
+            return false;
+        }
+        left = left / pow;
+    }
+
+    return left == right;
+}
+
+fn digits(n: u64) -> u32 {
+    if n == 0 {
+        1
+    } else {
+        (n.ilog10() + 1).into()
+    }
+}
+
+pub fn part1(input: &str) -> u64 {
+    let pairs = parse(input);
+    let mut sum = 0;
+
+    for (p1, p2) in pairs {
+        for n in p1..=p2 {
+            if is_repeated_blocks_of_size(n, 2) {
+                sum += n
+            }
         }
     }
 
-    Ok(safe)
+    return sum;
 }
 
-#[test]
-fn test_part1() {
-    let example = part1("assets/aoc24/day02/example.txt");
-    let input = part1("assets/aoc24/day02/input.txt");
-    assert_eq!(example.unwrap(), 2);
-    assert_eq!(input.unwrap(), 670);
-}
+pub fn part2(input: &str) -> u64 {
+    let pairs = parse(input);
+    let mut sum = 0;
 
-pub fn part2(file_path: &str) -> io::Result<i32> {
-    let file = fs::File::open(file_path)?;
-    let reader = io::BufReader::new(file);
-
-    let mut safev2 = 0;
-
-    for line in reader.lines() {
-        let line = line?;
-        let nums: Vec<i32> = line
-            .split_whitespace()
-            .map(|s| s.parse().unwrap())
-            .collect();
-
-        let mut minus = nums.clone();
-        let mut any_valid = false;
-        for i in 0..nums.len() {
-            let item = minus[i];
-            minus.remove(i);
-
-            let mut inner_valid = true;
-
-            let mut inner_inc: Option<bool> = None;
-            for pairs in minus.windows(2) {
-                let p1 = pairs[0];
-                let p2 = pairs[1];
-                let is_inc = p1 < p2;
-
-                if inner_inc == None {
-                    inner_inc = Some(is_inc);
-                }
-
-                let diff = i32::abs(p1 - p2);
-
-                inner_valid = inner_valid && diff >= 1 && diff <= 3 && inner_inc == Some(is_inc)
+    for (p1, p2) in pairs {
+        for n in p1..=p2 {
+            if is_repeated_blocks(n) {
+                sum += n
             }
-
-            if inner_valid {
-                any_valid = true;
-            }
-
-            minus.insert(i, item);
-        }
-
-        if any_valid {
-            safev2 += 1
         }
     }
 
-    Ok(safev2)
+    return sum;
 }
 
 #[test]
-fn test_part2() {
-    let example = part2("assets/aoc24/day02/example.txt");
-    let input = part2("assets/aoc24/day02/input.txt");
-    assert_eq!(example.unwrap(), 4);
-    assert_eq!(input.unwrap(), 700);
+fn part1_example() {
+    let example = include_str!("../../assets/aoc25/day02/example.txt");
+    assert_eq!(part1(example), 1227775554);
+}
+
+#[test]
+fn part1_input() {
+    let input = include_str!("../../assets/aoc25/day02/input.txt");
+    assert_eq!(part1(input), 20223751480);
+}
+
+#[test]
+fn part2_example() {
+    let example = include_str!("../../assets/aoc25/day02/example.txt");
+    assert_eq!(part2(example), 4174379265);
+}
+
+#[test]
+fn part2_input() {
+    let input = include_str!("../../assets/aoc25/day02/input.txt");
+    assert_eq!(part2(input), 30260171216);
 }

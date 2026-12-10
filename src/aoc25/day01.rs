@@ -1,80 +1,104 @@
-use std::collections::HashMap;
-use std::fs;
-use std::io;
-use std::io::BufRead;
-
-fn to_vecs(file_path: &str) -> io::Result<(Vec<i32>, Vec<i32>)> {
-    let file = fs::File::open(file_path)?;
-    let reader = io::BufReader::new(file);
-
-    let mut first_line: Vec<i32> = vec![];
-    let mut second_line: Vec<i32> = vec![];
-
-    for line in reader.lines() {
-        let line = line?;
-        let nums: Vec<i32> = line
-            .split_whitespace()
-            .map(|s| s.parse().unwrap())
-            .collect();
-
-        let num1 = nums[0];
-        let num2 = nums[1];
-
-        first_line.push(num1);
-        second_line.push(num2);
-    }
-
-    Ok((first_line, second_line))
+fn parse(input: &str) -> Vec<(char, i32)> {
+    input
+        .lines()
+        .map(|l| {
+            let mut chars = l.chars();
+            let symbol = chars.next().unwrap();
+            let number = chars.as_str().parse::<i32>().unwrap();
+            (symbol, number)
+        })
+        .collect()
 }
 
-pub fn part1(file_path: &str) -> io::Result<i32> {
-    let result = to_vecs(file_path)?;
-    let (mut first_line, mut second_line) = result;
+pub fn part1(input: &str) -> i32 {
+    let turns = parse(input);
 
-    first_line.sort();
-    second_line.sort();
-
-    let mut part1 = 0;
-
-    for (x, y) in first_line.iter().zip(second_line.iter()) {
-        part1 += i32::abs(x - y);
+    let mut dial = Dial::default();
+    for turn in turns {
+        dial.turn(turn);
     }
 
-    Ok(part1)
+    return dial.finished_at_zero;
+}
+
+pub fn part2(input: &str) -> i32 {
+    let turns = parse(input);
+
+    let mut dial = Dial::default();
+    for turn in turns {
+        dial.turn(turn);
+    }
+
+    dial.visited_zero
+}
+
+#[derive(Debug)]
+struct Dial {
+    value: i32,
+    finished_at_zero: i32,
+    visited_zero: i32,
+}
+
+impl Dial {
+    fn default() -> Self {
+        Dial {
+            finished_at_zero: 0,
+            visited_zero: 0,
+            value: 50,
+        }
+    }
+    fn turn(&mut self, (dir, clicks): (char, i32)) -> &mut Self {
+        println!("{:?}", self);
+        if clicks == 0 {
+            self.finished_at_zero += if self.value == 0 { 1 } else { 0 };
+            return self;
+        }
+
+        match dir {
+            'L' => self.value -= 1,
+            'R' => self.value += 1,
+            _ => panic!(),
+        }
+
+        match self.value {
+            0 => {
+                self.visited_zero += 1;
+                self.turn((dir, clicks - 1))
+            }
+            100 => {
+                self.value = 0;
+                self.visited_zero += 1;
+                self.turn((dir, clicks - 1))
+            }
+            -1 => {
+                self.value = 99;
+                self.turn((dir, clicks - 1))
+            }
+            _ => self.turn((dir, clicks - 1)),
+        }
+    }
 }
 
 #[test]
-fn test_part1() {
-    let example = part1("assets/aoc24/day01/example.txt");
-    let input = part1("assets/aoc24/day01/input.txt");
-    assert_eq!(example.unwrap(), 11);
-    assert_eq!(input.unwrap(), 2367773);
-}
-
-pub fn part2(file_path: &str) -> io::Result<i32> {
-    let result = to_vecs(file_path)?;
-    let (first_line, second_line) = result;
-
-    let mut freq: HashMap<i32, i32> = HashMap::new();
-
-    for val in second_line {
-        *freq.entry(val).or_insert(0) += 1;
-    }
-
-    let mut part2 = 0;
-
-    for val in first_line {
-        let cnt = *freq.get(&val).unwrap_or(&0);
-        part2 += val * cnt;
-    }
-
-    Ok(part2)
+fn part1_example() {
+    let example = include_str!("../../assets/aoc25/day01/example.txt");
+    assert_eq!(part1(example), 3);
 }
 
 #[test]
-fn test_part2() {
-    let example = part2("assets/aoc24/day01/example.txt");
-    let input = part2("assets/aoc24/day01/input.txt");
-    assert_eq!(example.unwrap(), 31);
-    assert_eq!(input.unwrap(), 21271939);
+fn part1_input() {
+    let input = include_str!("../../assets/aoc25/day01/input.txt");
+    assert_eq!(part1(input), 1064);
+}
+
+#[test]
+fn part2_example() {
+    let example = include_str!("../../assets/aoc25/day01/example.txt");
+    assert_eq!(part2(example), 6);
+}
+
+#[test]
+fn part2_input() {
+    let input = include_str!("../../assets/aoc25/day01/input.txt");
+    assert_eq!(part2(input), 6122);
 }

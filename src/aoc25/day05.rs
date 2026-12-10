@@ -1,110 +1,83 @@
-use std::{cmp::Ordering, collections::HashSet, fs, io::Result};
+use std::ops::RangeInclusive;
 
-use regex::Regex;
+fn parse(input: &str) -> (Vec<RangeInclusive<u128>>, impl Iterator<Item = u128> + '_) {
+    let (fresh_ids, ids) = input.split_once("\n\n").unwrap();
 
-fn parse(file_path: &str) -> Result<(Vec<(i32, i32)>, Vec<Vec<i32>>)> {
-    let content = fs::read_to_string(file_path)?;
-    let content = content.trim();
-    let lines: Vec<&str> = content.split("\n\n").collect();
-
-    assert!(lines.len() == 2);
-
-    let p1 = lines[0];
-    let p2 = lines[1];
-
-    let re = Regex::new(r"(\d+)\|(\d+)").unwrap();
-
-    let values1: Vec<(i32, i32)> = re
-        .captures_iter(&p1)
-        .map(|c| c.extract())
-        .map(|(_, [n1, n2])| {
-            let v1 = n1.parse::<i32>().unwrap();
-            let v2 = n2.parse::<i32>().unwrap();
-
-            (v1, v2)
-        })
-        .collect();
-
-    let values2: Vec<Vec<i32>> = p2
-        .split("\n")
-        .map(|line| {
-            line.split(",")
-                .map(|itm| itm.parse::<i32>().unwrap())
-                .collect::<Vec<i32>>()
-        })
-        .collect();
-
-    Ok((values1, values2))
-}
-
-fn valid(values1: &Vec<(i32, i32)>, value2: &Vec<i32>) -> bool {
-    values1.iter().all(|(n1, n2)| {
-        let option_index1 = value2.iter().position(|x| x == n1);
-        let option_index2 = value2.iter().position(|x| x == n2);
-
-        match (option_index1, option_index2) {
-            (Some(idx1), Some(idx2)) => idx1 < idx2,
-            _ => true,
-        }
-    })
-}
-
-fn middle(vec: &Vec<i32>) -> i32 {
-    let mid = vec.len() / 2;
-    vec[mid]
-}
-
-pub fn part1(file_path: &str) -> Result<i32> {
-    let (values1, values2) = parse(file_path)?;
-    let mut result = 0;
-
-    for v2 in values2 {
-        if valid(&values1, &v2) {
-            result += middle(&v2);
-        }
-    }
-
-    Ok(result)
-}
-
-#[test]
-fn test_part1() {
-    let example = part1("assets/aoc24/day05/example.txt");
-    let input = part1("assets/aoc24/day05/input.txt");
-    assert_eq!(example.unwrap(), 143);
-    assert_eq!(input.unwrap(), 7365);
-}
-
-pub fn part2(file_path: &str) -> Result<i32> {
-    let (values1, values2) = parse(file_path)?;
-    let hash_set1: HashSet<_> = values1.clone().into_iter().collect();
-    let mut result = 0;
-
-    for mut v2 in values2 {
-        if valid(&values1, &v2) {
-            continue;
-        }
-
-        v2.sort_by(|a, b| {
-            if hash_set1.contains(&(*a, *b)) {
-                return Ordering::Less;
-            } else if hash_set1.contains(&(*b, *a)) {
-                return Ordering::Greater;
+    let mut fresh_ids: Vec<(u128, u128)> = fresh_ids
+        .lines()
+        .map(|l| l.split_once('-').unwrap())
+        .map(|(n1, n2)| {
+            let n1: u128 = n1.parse().unwrap();
+            let n2: u128 = n2.parse().unwrap();
+            if n1 <= n2 {
+                (n1, n2)
             } else {
-                return Ordering::Equal;
-            };
-        });
+                (n2, n1)
+            }
+        })
+        .collect();
 
-        result += middle(&v2);
+    fresh_ids.sort_unstable_by_key(|(n1, _)| *n1);
+
+    let mut acc: Vec<RangeInclusive<u128>> = Vec::new();
+
+    for (n1, n2) in fresh_ids {
+        match acc.last_mut() {
+            None => acc.push(n1..=n2),
+            Some(prev) => {
+                let prev_end = *prev.end();
+                if n1 <= prev_end && n1 >= *prev.start() {
+                    let start = *prev.start();
+                    let end = prev_end.max(n2);
+                    *prev = start..=end;
+                } else {
+                    acc.push(n1..=n2);
+                }
+            }
+        }
     }
 
-    Ok(result)
+    let ids = ids
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| l.parse().unwrap());
+
+    (acc, ids)
+}
+
+pub fn part1(input: &str) -> usize {
+    let (fresh_ids, ids) = parse(input);
+
+    ids.filter(|id| fresh_ids.iter().any(|r| r.contains(id)))
+        .count()
+}
+
+pub fn part2(input: &str) -> u128 {
+    let (fresh_ids, _) = parse(input);
+
+    fresh_ids.iter().map(|r| r.end() - r.start() + 1).sum()
 }
 
 #[test]
-fn test_part2() {
-    let example = part2("assets/aoc24/day05/example.txt");
-    let input = part2("assets/aoc24/day05/input.txt");
-    assert_eq!(example.unwrap(), 123);
-    assert_eq!(input.unwrap(), 5770);
+fn part1_example() {
+    let example = include_str!("../../assets/aoc25/day05/example.txt");
+    assert_eq!(part1(example), 3);
+}
+
+#[test]
+fn part1_input() {
+    let input = include_str!("../../assets/aoc25/day05/input.txt");
+    assert_eq!(part1(input), 733);
+}
+
+#[test]
+fn part2_example() {
+    let example = include_str!("../../assets/aoc25/day05/example.txt");
+    assert_eq!(part2(example), 14);
+}
+
+#[test]
+fn part2_input() {
+    let input = include_str!("../../assets/aoc25/day05/input.txt");
+    assert_eq!(part2(input), 345821388687084);
 }

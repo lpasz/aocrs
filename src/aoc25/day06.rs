@@ -1,135 +1,106 @@
-use std::{char, collections::HashSet, io::Result};
+pub fn part1(input: &str) -> u128 {
+    let lines = input.lines().map(|l| l.trim());
 
-use crate::core::matrix;
+    let mut mtx: Vec<Vec<u128>> = vec![];
+    let mut results: Vec<u128> = vec![];
 
-pub fn part1(file_path: &str) -> Result<usize> {
-    let mut mtx = matrix(file_path)?;
-    let mut visited: HashSet<(usize, usize)> = HashSet::new();
-
-    if let Some((x, y)) = get_guard_position(&mtx) {
-        let mut x = x;
-        let mut y = y;
-        let mut dir = mtx[x][y];
-        mtx[x][y] = '.';
-        loop {
-            if let Some(_c) = get_mtx(&mtx, x, y) {
-                if let Some((nx, ny)) = move_next(dir, (x, y)) {
-                    visited.insert((x, y));
-                    match get_mtx(&mtx, nx, ny) {
-                        Some('#') => {
-                            x = x;
-                            y = y;
-                            dir = turn(dir).expect("to be dir");
-                        }
-                        Some('.') => {
-                            println!("{} {} {}", nx, ny, dir);
-                            x = nx;
-                            y = ny;
-                            dir = dir;
-                        }
-                        Some(_) => {}
-                        None => break,
-                    }
-                }
+    for line in lines {
+        for (idx, n) in line.split_whitespace().map(|n| n.trim()).enumerate() {
+            match n {
+                "+" => results.push(mtx[idx].iter().sum()),
+                "*" => results.push(mtx[idx].iter().product()),
+                m => match mtx.get_mut(idx) {
+                    Some(v) => v.push(n.parse().unwrap()),
+                    None => mtx.push(vec![m.parse().unwrap()]),
+                },
             }
         }
     }
 
-    Ok(visited.len())
+    println!("mtx: {:?}", mtx);
+    println!("results: {:?}", results);
+
+    return results.iter().sum();
 }
 
-fn get_mtx(mtx: &Vec<Vec<char>>, x: usize, y: usize) -> Option<char> {
-    if let Some(line) = mtx.get(x) {
-        if let Some(itm) = line.get(y) {
-            Some(*itm)
-        } else {
-            None
-        }
-    } else {
-        None
-    }
-}
+pub fn part2(input: &str) -> u128 {
+    let lines = input.lines();
 
-fn turn(c: char) -> Option<char> {
-    match c {
-        '^' => Some('>'),
-        '>' => Some('v'),
-        'v' => Some('<'),
-        '<' => Some('^'),
-        _ => None,
-    }
-}
+    let mut mtx: Vec<Vec<char>> = vec![];
 
-fn move_next(c: char, (x, y): (usize, usize)) -> Option<(usize, usize)> {
-    match c {
-        '^' => Some((x - 1, y)),
-        '>' => Some((x, y + 1)),
-        '<' => Some((x, y - 1)),
-        'v' => Some((x + 1, y)),
-        _ => None,
-    }
-}
-
-fn get_guard_position(mtx: &Vec<Vec<char>>) -> Option<(usize, usize)> {
-    for (idx, line) in mtx.iter().enumerate() {
-        for (idy, itm) in line.iter().enumerate() {
-            if *itm == '^' || *itm == '<' || *itm == '>' || *itm == 'v' {
-                return Some((idx, idy));
+    for (idx1, line) in lines.into_iter().enumerate() {
+        for c in line.chars() {
+            match mtx.get_mut(idx1) {
+                Some(v) => v.push(c),
+                None => mtx.push(vec![c]),
             }
         }
     }
 
-    return None;
+    for line in mtx.iter_mut() {
+        line.reverse();
+    }
+
+    let col_count = mtx[0].len();
+    let mtx: Vec<Vec<char>> = (0..col_count)
+        .map(|i| mtx.iter().map(|row| row[i].clone()).collect())
+        .collect();
+
+    println!("{:?}", mtx);
+    let mut sum: u128 = 0;
+
+    let mut nums: Vec<u128> = vec![];
+
+    for line in mtx {
+        let mut curr = vec![];
+        for c in &line {
+            match c.to_digit(10) {
+                Some(n) => curr.push(n),
+                None => {}
+            }
+        }
+        if !curr.is_empty() {
+            nums.push(crate::core::from_digits(curr));
+        }
+
+        println!("nums: {:?}, sum: {}", nums, sum);
+        match line.last() {
+            Some('*') => {
+                sum += nums.iter().product::<u128>();
+                nums = vec![];
+            }
+            Some('+') => {
+                sum += nums.iter().sum::<u128>();
+                nums = vec![];
+            }
+            _ => {}
+        }
+
+        println!("nums: {:?}, sum: {}", nums, sum);
+    }
+    sum
 }
 
 #[test]
-fn test_part1() {
-    let example = part1("assets/aoc24/day06/example.txt");
-    assert_eq!(example.unwrap(), 41);
-    let input = part1("assets/aoc24/day06/input.txt");
-    assert_eq!(input.unwrap(), 5131);
-}
-
-pub fn part2(file_path: &str) -> Result<usize> {
-    let mut mtx = matrix(file_path)?;
-    let mut visited: HashSet<(usize, usize)> = HashSet::new();
-
-    if let Some((x, y)) = get_guard_position(&mtx) {
-        let mut x = x;
-        let mut y = y;
-        let mut dir = mtx[x][y];
-        mtx[x][y] = '.';
-        loop {
-            if let Some(_c) = get_mtx(&mtx, x, y) {
-                if let Some((nx, ny)) = move_next(dir, (x, y)) {
-                    visited.insert((x, y, dir));
-                    match get_mtx(&mtx, nx, ny) {
-                        Some('#') => {
-                            x = x;
-                            y = y;
-                            dir = turn(dir).expect("to be dir");
-                        }
-                        Some('.') => {
-                            println!("{} {} {}", nx, ny, dir);
-                            x = nx;
-                            y = ny;
-                            dir = dir;
-                        }
-                        Some(_) => {}
-                        None => break,
-                    }
-                }
-            }
-        }
-    }
-
-    Ok(visited.len())
+fn part1_example() {
+    let example = include_str!("../../assets/aoc25/day06/example.txt");
+    assert_eq!(part1(example), 4277556);
 }
 
 #[test]
-fn test_part2() {
-    let example = part2("assets/aoc24/day05/example.txt");
-    //     let input = part2("assets/aoc24/day05/input.txt");
-    assert_eq!(example.unwrap(), 6);
-    //     assert_eq!(input.unwrap(), 1784);
+fn part1_input() {
+    let input = include_str!("../../assets/aoc25/day06/input.txt");
+    assert_eq!(part1(input), 6417439773370);
+}
+
+#[test]
+fn part2_example() {
+    let example = include_str!("../../assets/aoc25/day06/example.txt");
+    assert_eq!(part2(example), 3263827);
+}
+
+#[test]
+fn part2_input() {
+    let input = include_str!("../../assets/aoc25/day06/input.txt");
+    assert_eq!(part2(input), 11044319475191);
 }

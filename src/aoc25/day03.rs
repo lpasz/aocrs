@@ -1,59 +1,68 @@
-use regex::Regex;
-use std::fs;
-use std::io;
-
-pub fn part1(file_path: &str) -> io::Result<i32> {
-    let content = fs::read_to_string(file_path)?;
-    let re = Regex::new(r"mul\((\d+),(\d+)\)").unwrap();
-
-    let mut result = 0;
-
-    for (_, [n1, n2]) in re.captures_iter(&content).map(|c| c.extract()) {
-        let v1 = n1.parse::<i32>().unwrap();
-        let v2 = n2.parse::<i32>().unwrap();
-
-        result += v1 * v2;
-    }
-
-    Ok(result)
+pub fn part1(input: &str) -> u128 {
+    max_joltage_with_n_batteries(input, 2)
 }
 
-#[test]
-fn test_part1() {
-    let example = part1("assets/aoc24/day03/example.txt");
-    let input = part1("assets/aoc24/day03/input.txt");
-    assert_eq!(example.unwrap(), 161);
-    assert_eq!(input.unwrap(), 179571322);
+pub fn part2(input: &str) -> u128 {
+    max_joltage_with_n_batteries(input, 12)
 }
 
-pub fn part2(file_path: &str) -> io::Result<i32> {
-    let content = fs::read_to_string(file_path)?;
-    let re = Regex::new(r"mul\((\d+),(\d+)\)|(do(\(\)))|(don't(\(\)))").unwrap();
+fn from_digits(digits: Vec<u32>) -> u128 {
+    digits.into_iter().fold(0, |num, d| num * 10 + d as u128)
+}
 
-    let mut enabled = true;
-    let mut result = 0;
+fn max_joltage_with_n_batteries(input: &str, n: usize) -> u128 {
+    input.lines().map(|l| max_joltage(l, n)).sum()
+}
 
-    for (_, [n1, n2]) in re.captures_iter(&content).map(|c| c.extract()) {
-        match (n1, n2) {
-            ("do()", _n) => enabled = true,
-            ("don't()", _n) => enabled = false,
-            (n1, n2) if enabled => {
-                let v1 = n1.parse::<i32>().unwrap();
-                let v2 = n2.parse::<i32>().unwrap();
+fn max_joltage(line: &str, number_of_batteries_to_pick: usize) -> u128 {
+    let total_num_of_batteries = line.len();
+    let batteries = line.chars().filter_map(|c| c.to_digit(10));
+    let mut selected_batteries: Vec<u32> = Vec::with_capacity(number_of_batteries_to_pick);
+    let number_of_batteries_to_reject = total_num_of_batteries - number_of_batteries_to_pick;
+    let mut number_of_batteries_rejected = 0;
 
-                result += v1 * v2;
-            }
-            _ => {}
+    for digit in batteries {
+        while number_of_batteries_rejected < number_of_batteries_to_reject
+            && selected_batteries.last().is_some_and(|last| last < &digit)
+        {
+            selected_batteries.pop();
+            number_of_batteries_rejected += 1;
+        }
+
+        if selected_batteries.len() < number_of_batteries_to_pick {
+            selected_batteries.push(digit);
+        } else {
+            number_of_batteries_rejected += 1;
         }
     }
 
-    Ok(result)
+    from_digits(selected_batteries)
 }
 
 #[test]
-fn test_part2() {
-    let example = part2("assets/aoc24/day03/example2.txt");
-    let input = part2("assets/aoc24/day03/input.txt");
-    assert_eq!(example.unwrap(), 48);
-    assert_eq!(input.unwrap(), 103811193);
+fn part1_example() {
+    let example = include_str!("../../assets/aoc25/day03/example.txt");
+
+    assert_eq!(part1(example), 357);
+}
+
+#[test]
+fn part1_input() {
+    let input = include_str!("../../assets/aoc25/day03/input.txt");
+
+    assert_eq!(part1(input), 17193);
+}
+
+#[test]
+fn part2_example() {
+    let example = include_str!("../../assets/aoc25/day03/example.txt");
+
+    assert_eq!(part2(example), 3121910778619);
+}
+
+#[test]
+fn part2_input() {
+    let input = include_str!("../../assets/aoc25/day03/input.txt");
+
+    assert_eq!(part2(input), 171297349921310);
 }
